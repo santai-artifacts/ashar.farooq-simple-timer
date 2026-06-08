@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f13;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: #1a1a22;
+      padding: 4px;
+      border-radius: 12px;
+    }
+
+    .tab {
+      padding: 8px 24px;
+      border: none;
+      background: transparent;
+      color: #888;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .tab.active {
+      background: #fff;
+      color: #0f0f13;
+    }
+
+    .panel { display: none; flex-direction: column; align-items: center; gap: 40px; }
+    .panel.active { display: flex; }
+
+    /* Clock ring */
+    .clock-wrap {
+      position: relative;
+      width: 260px;
+      height: 260px;
+    }
+
+    .clock-wrap svg {
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg { fill: none; stroke: #1a1a22; stroke-width: 8; }
+    .ring-fg {
+      fill: none;
+      stroke: #6c63ff;
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 754;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 0.5s linear, stroke 0.3s;
+    }
+
+    .clock-inner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .time-display {
+      font-size: 52px;
+      font-weight: 200;
+      letter-spacing: -2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-label {
+      font-size: 12px;
+      color: #666;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Input row for countdown */
+    .inputs {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .time-input-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .time-input-group label {
+      font-size: 11px;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .time-input-group input {
+      width: 64px;
+      text-align: center;
+      background: #1a1a22;
+      border: 1px solid #2a2a35;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 22px;
+      font-weight: 300;
+      padding: 8px 4px;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.2s;
+    }
+
+    .time-input-group input:focus { border-color: #6c63ff; }
+
+    .sep { font-size: 28px; color: #333; padding-bottom: 16px; }
+
+    /* Buttons */
+    .controls {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 12px 28px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn:active { transform: scale(0.96); }
+
+    .btn-primary {
+      background: #6c63ff;
+      color: #fff;
+      min-width: 100px;
+    }
+
+    .btn-primary:hover { background: #7c73ff; }
+
+    .btn-secondary {
+      background: #1a1a22;
+      color: #aaa;
+    }
+
+    .btn-secondary:hover { background: #22222e; color: #fff; }
+
+    .btn-danger { background: #ff4d6d; color: #fff; }
+    .btn-danger:hover { background: #ff6b85; }
+
+    /* Laps */
+    .lap-list {
+      width: 260px;
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .lap-list::-webkit-scrollbar { width: 4px; }
+    .lap-list::-webkit-scrollbar-track { background: transparent; }
+    .lap-list::-webkit-scrollbar-thumb { background: #2a2a35; border-radius: 2px; }
+
+    .lap-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #1a1a22;
+      border-radius: 8px;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .lap-item .lap-num { color: #555; }
+    .lap-item .lap-time { color: #fff; }
+    .lap-item .lap-split { color: #6c63ff; }
+
+    .lap-item.fastest .lap-split { color: #4ade80; }
+    .lap-item.slowest .lap-split { color: #fb923c; }
+
+    /* Done state */
+    .ring-fg.done { stroke: #4ade80; }
+    .ring-fg.overtime { stroke: #fb923c; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    .pulsing { animation: pulse 1s infinite; }
+  </style>
+</head>
+<body>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('countdown')">Countdown</button>
+  <button class="tab" onclick="switchTab('stopwatch')">Stopwatch</button>
+</div>
+
+<!-- COUNTDOWN -->
+<div id="countdown" class="panel active">
+  <div class="clock-wrap">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="120"/>
+      <circle class="ring-fg" id="cd-ring" cx="130" cy="130" r="120"/>
+    </svg>
+    <div class="clock-inner">
+      <div class="time-display" id="cd-display">00:00</div>
+      <div class="time-label" id="cd-label">ready</div>
+    </div>
+  </div>
+
+  <div class="inputs" id="cd-inputs">
+    <div class="time-input-group">
+      <label>Hours</label>
+      <input type="number" id="cd-h" min="0" max="99" value="0" placeholder="0">
+    </div>
+    <span class="sep">:</span>
+    <div class="time-input-group">
+      <label>Min</label>
+      <input type="number" id="cd-m" min="0" max="59" value="5" placeholder="0">
+    </div>
+    <span class="sep">:</span>
+    <div class="time-input-group">
+      <label>Sec</label>
+      <input type="number" id="cd-s" min="0" max="59" value="0" placeholder="0">
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-secondary" id="cd-reset-btn" onclick="cdReset()">Reset</button>
+    <button class="btn btn-primary" id="cd-start-btn" onclick="cdToggle()">Start</button>
+  </div>
+</div>
+
+<!-- STOPWATCH -->
+<div id="stopwatch" class="panel">
+  <div class="clock-wrap">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="120"/>
+      <circle class="ring-fg" id="sw-ring" cx="130" cy="130" r="120"/>
+    </svg>
+    <div class="clock-inner">
+      <div class="time-display" id="sw-display">00:00.0</div>
+      <div class="time-label" id="sw-label">ready</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-secondary" id="sw-lap-btn" onclick="swLap()" disabled>Lap</button>
+    <button class="btn btn-primary" id="sw-start-btn" onclick="swToggle()">Start</button>
+    <button class="btn btn-secondary" id="sw-reset-btn" onclick="swReset()" disabled>Reset</button>
+  </div>
+
+  <div class="lap-list" id="lap-list"></div>
+</div>
+
+<script>
+// ── TAB ──────────────────────────────────────────────
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['countdown','stopwatch'][i]===id));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id===id));
+}
+
+// ── HELPERS ──────────────────────────────────────────
+const CIRCUMFERENCE = 2 * Math.PI * 120; // ~754
+
+function fmt(ms, tenths=false) {
+  const h = Math.floor(ms/3600000);
+  const m = Math.floor((ms%3600000)/60000);
+  const s = Math.floor((ms%60000)/1000);
+  const t = Math.floor((ms%1000)/100);
+  if (tenths) {
+    if (h) return `${pad(h)}:${pad(m)}:${pad(s)}.${t}`;
+    return `${pad(m)}:${pad(s)}.${t}`;
+  }
+  if (h) return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  return `${pad(m)}:${pad(s)}`;
+}
+
+function pad(n) { return String(n).padStart(2,'0'); }
+
+// ── COUNTDOWN ────────────────────────────────────────
+let cdTotal = 0, cdRemaining = 0, cdInterval = null, cdRunning = false, cdStarted = false;
+
+function cdGet() {
+  const h = parseInt(document.getElementById('cd-h').value)||0;
+  const m = parseInt(document.getElementById('cd-m').value)||0;
+  const s = parseInt(document.getElementById('cd-s').value)||0;
+  return (h*3600 + m*60 + s) * 1000;
+}
+
+function cdUpdate() {
+  const pct = cdTotal ? Math.max(0, cdRemaining / cdTotal) : 1;
+  const offset = CIRCUMFERENCE * (1 - pct);
+  const ring = document.getElementById('cd-ring');
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = offset;
+  document.getElementById('cd-display').textContent = fmt(Math.max(0,cdRemaining));
+}
+
+function cdToggle() {
+  if (!cdRunning) {
+    if (!cdStarted) {
+      cdTotal = cdGet();
+      cdRemaining = cdTotal;
+      if (!cdTotal) return;
+      cdStarted = true;
+      document.getElementById('cd-inputs').style.opacity = '0.3';
+      document.getElementById('cd-inputs').style.pointerEvents = 'none';
+    }
+    cdRunning = true;
+    document.getElementById('cd-start-btn').textContent = 'Pause';
+    document.getElementById('cd-label').textContent = 'running';
+    document.getElementById('cd-display').classList.remove('pulsing');
+    const tick = Date.now();
+    let last = tick;
+    cdInterval = setInterval(() => {
+      const now = Date.now();
+      cdRemaining -= (now - last);
+      last = now;
+      if (cdRemaining <= 0) {
+        cdRemaining = 0;
+        cdUpdate();
+        cdDone();
+      } else {
+        cdUpdate();
+      }
+    }, 100);
+  } else {
+    cdRunning = false;
+    clearInterval(cdInterval);
+    document.getElementById('cd-start-btn').textContent = 'Resume';
+    document.getElementById('cd-label').textContent = 'paused';
+    document.getElementById('cd-display').classList.add('pulsing');
+  }
+}
+
+function cdDone() {
+  clearInterval(cdInterval);
+  cdRunning = false;
+  cdStarted = false;
+  document.getElementById('cd-start-btn').textContent = 'Start';
+  document.getElementById('cd-label').textContent = 'done!';
+  document.getElementById('cd-ring').classList.add('done');
+  document.getElementById('cd-display').classList.remove('pulsing');
+  // beep
+  try {
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    [0,250,500].forEach(d => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = 880; g.gain.value = 0.3;
+      o.start(ctx.currentTime + d/1000);
+      o.stop(ctx.currentTime + d/1000 + 0.15);
+    });
+  } catch(e){}
+}
+
+function cdReset() {
+  clearInterval(cdInterval);
+  cdRunning = false; cdStarted = false; cdTotal = 0; cdRemaining = 0;
+  document.getElementById('cd-start-btn').textContent = 'Start';
+  document.getElementById('cd-label').textContent = 'ready';
+  document.getElementById('cd-inputs').style.opacity = '';
+  document.getElementById('cd-inputs').style.pointerEvents = '';
+  document.getElementById('cd-ring').classList.remove('done','overtime');
+  document.getElementById('cd-display').classList.remove('pulsing');
+  const ring = document.getElementById('cd-ring');
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = 0;
+  document.getElementById('cd-display').textContent = '00:00';
+}
+
+// ── STOPWATCH ────────────────────────────────────────
+let swElapsed = 0, swInterval = null, swRunning = false, swLast = 0;
+let laps = [], lapStart = 0;
+
+function swUpdate() {
+  const ring = document.getElementById('sw-ring');
+  const ms = swElapsed % 60000;
+  const pct = ms / 60000;
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+  document.getElementById('sw-display').textContent = fmt(swElapsed, true);
+}
+
+function swToggle() {
+  if (!swRunning) {
+    swRunning = true;
+    swLast = Date.now();
+    if (!lapStart) lapStart = swElapsed;
+    document.getElementById('sw-start-btn').textContent = 'Pause';
+    document.getElementById('sw-label').textContent = 'running';
+    document.getElementById('sw-lap-btn').disabled = false;
+    document.getElementById('sw-display').classList.remove('pulsing');
+    swInterval = setInterval(() => {
+      const now = Date.now();
+      swElapsed += now - swLast;
+      swLast = now;
+      swUpdate();
+    }, 50);
+  } else {
+    swRunning = false;
+    clearInterval(swInterval);
+    document.getElementById('sw-start-btn').textContent = 'Resume';
+    document.getElementById('sw-label').textContent = 'paused';
+    document.getElementById('sw-display').classList.add('pulsing');
+    document.getElementById('sw-reset-btn').disabled = false;
+  }
+}
+
+function swLap() {
+  const split = swElapsed - lapStart;
+  lapStart = swElapsed;
+  laps.push({ total: swElapsed, split });
+  renderLaps();
+}
+
+function swReset() {
+  clearInterval(swInterval);
+  swRunning = false; swElapsed = 0; lapStart = 0; laps = [];
+  document.getElementById('sw-start-btn').textContent = 'Start';
+  document.getElementById('sw-label').textContent = 'ready';
+  document.getElementById('sw-lap-btn').disabled = true;
+  document.getElementById('sw-reset-btn').disabled = true;
+  document.getElementById('sw-display').classList.remove('pulsing');
+  document.getElementById('lap-list').innerHTML = '';
+  const ring = document.getElementById('sw-ring');
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = CIRCUMFERENCE;
+  document.getElementById('sw-display').textContent = '00:00.0';
+}
+
+function renderLaps() {
+  const list = document.getElementById('lap-list');
+  if (!laps.length) { list.innerHTML = ''; return; }
+  const splits = laps.map(l => l.split);
+  const minSplit = Math.min(...splits), maxSplit = Math.max(...splits);
+  list.innerHTML = laps.slice().reverse().map((l, ri) => {
+    const i = laps.length - 1 - ri;
+    const cls = splits.length > 1
+      ? (l.split === minSplit ? 'fastest' : l.split === maxSplit ? 'slowest' : '')
+      : '';
+    return `<div class="lap-item ${cls}">
+      <span class="lap-num">Lap ${i+1}</span>
+      <span class="lap-split">${fmt(l.split,true)}</span>
+      <span class="lap-time">${fmt(l.total,true)}</span>
+    </div>`;
+  }).join('');
+}
+
+// init ring offsets
+document.getElementById('cd-ring').style.strokeDasharray = CIRCUMFERENCE;
+document.getElementById('cd-ring').style.strokeDashoffset = 0;
+document.getElementById('sw-ring').style.strokeDasharray = CIRCUMFERENCE;
+document.getElementById('sw-ring').style.strokeDashoffset = CIRCUMFERENCE;
+</script>
+</body>
+</html>
